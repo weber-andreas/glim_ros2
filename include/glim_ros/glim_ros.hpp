@@ -55,7 +55,7 @@ private:
   double acc_scale;
   bool dump_on_unload;
 
-  std::string intensity_field, ring_field;
+  std::string intensity_field, ring_field, label_field;
 
   // Extension modulles
   std::vector<std::shared_ptr<ExtensionModule>> extension_modules;

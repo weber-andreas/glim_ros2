@@ -87,6 +87,13 @@ GlimROS::GlimROS(const rclcpp::NodeOptions& options) : Node("glim_ros", options)
   glim::Config config_sensors(glim::GlobalConfig::get_config_path("config_sensors"));
   intensity_field = config_sensors.param<std::string>("sensors", "intensity_field", "intensity");
   ring_field = config_sensors.param<std::string>("sensors", "ring_field", "");
+  label_field = config_sensors.param<std::string>("sensors", "label_field", "");
+  
+  // Enable keep_raw_points if labels are configured, needed for label extraction after filtering
+  if (!label_field.empty()) {
+    keep_raw_points = true;
+    spdlog::info("keep_raw_points enabled automatically for label extraction");
+  }
 
   // Setup GPU-based linearization
 #ifdef BUILD_GTSAM_POINTS_GPU
@@ -259,10 +266,21 @@ void GlimROS::image_callback(const sensor_msgs::msg::Image::ConstSharedPtr msg) 
 size_t GlimROS::points_callback(const sensor_msgs::msg::PointCloud2::ConstSharedPtr msg) {
   spdlog::trace("points: {}.{}", msg->header.stamp.sec, msg->header.stamp.nanosec);
 
-  auto raw_points = glim::extract_raw_points(*msg, intensity_field, ring_field);
+  auto raw_points = glim::extract_raw_points(*msg, intensity_field, ring_field, label_field);
   if (raw_points == nullptr) {
     spdlog::warn("failed to extract points from message");
     return 0;
+  }
+
+  // Log label extraction status
+  if (!label_field.empty()) {
+    if (!raw_points->labels.empty()) {
+      spdlog::info("successfully received {} labels from field '{}'", raw_points->labels.size(), label_field);
+    } else {
+      spdlog::warn("label field '{}' was configured but no labels were extracted", label_field);
+    }
+  } else {
+    spdlog::info("no label field configured");
   }
 
   raw_points->stamp += points_time_offset;
